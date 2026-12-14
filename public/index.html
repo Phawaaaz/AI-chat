@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f5f4">
+  <title>Relay · AI Chat</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <div class="app">
+    <button type="button" class="sidebar-backdrop" id="sidebar-backdrop" aria-label="Close conversations" hidden></button>
+    <aside class="sidebar" id="sidebar" aria-label="Conversations">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">R</span>
+        <span>Relay</span>
+        <button class="icon-button sidebar-close" id="sidebar-close" type="button" aria-label="Close conversations" data-icon="close"></button>
+      </div>
+      <button type="button" class="new-chat" id="new-chat"><span data-icon="plus"></span>New chat</button>
+      <div class="history">
+        <h2>Conversations</h2>
+        <p id="history-empty">No conversations yet.</p>
+        <ul id="history-list"></ul>
+      </div>
+      <div class="sidebar-footer">
+        <button class="connection" type="button" data-open-settings>
+          <span><strong id="connection-heading">API provider</strong><small id="connection-status">No key added</small></span>
+          <span class="connection-arrow" data-icon="chevron-right"></span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main" data-empty>
+      <header class="topbar">
+        <button class="icon-button sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Open conversations" aria-controls="sidebar" aria-expanded="false" data-icon="menu"></button>
+        <div class="page-title" id="page-title">Chat</div>
+        <button class="settings-button" type="button" data-open-settings><span data-icon="settings"></span> API settings</button>
+      </header>
+
+      <div class="workspace">
+        <div class="viewport" id="viewport">
+          <section class="home width" id="home" aria-labelledby="welcome-title">
+            <h1 id="welcome-title">New chat</h1>
+            <p id="setup-prompt"><button type="button" class="inline-button" data-open-settings>Add an API key</button> to start chatting.</p>
+          </section>
+
+          <section class="thread width" id="thread" aria-label="Messages" hidden>
+            <div id="messages"></div>
+            <div class="thread-alert" id="thread-alert" hidden>
+              <span data-icon="info"></span>
+              <p id="thread-error" role="status"></p>
+              <button type="button" id="retry">Retry</button>
+            </div>
+          </section>
+        </div>
+
+        <footer class="composer width">
+          <form id="composer-form" autocomplete="off">
+            <label class="sr-only" for="prompt">Message</label>
+            <textarea id="prompt" rows="2" placeholder="Write a message…" maxlength="24000" required></textarea>
+            <div class="composer-actions">
+              <button class="model-button" type="button" data-open-settings>
+                <span id="model-label">Select a model</span><span data-icon="chevron-down"></span>
+              </button>
+              <button class="send-button" type="submit" id="send" aria-label="Send message" data-icon="arrow-up" disabled></button>
+              <button class="send-button" type="button" id="stop" aria-label="Stop response" data-icon="stop" hidden></button>
+            </div>
+          </form>
+          <div class="composer-note">
+            <span>API keys stay in this tab.</span>
+            <span class="keyboard-hint"><kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line</span>
+          </div>
+          <p class="sr-only" role="status" id="reply-status"></p>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <form id="settings-form" autocomplete="off">
+      <div class="dialog-header">
+        <div>
+          <h2 id="settings-title">API settings</h2>
+          <p>Choose the provider that issued your key.</p>
+        </div>
+        <button type="button" class="icon-button" id="settings-close" aria-label="Close API settings" data-icon="close"></button>
+      </div>
+      <div class="settings-fields">
+        <label for="provider">Provider</label>
+        <select id="provider" autofocus></select>
+        <div class="label-row"><label for="api-key">API key</label><a id="key-link" target="_blank" rel="noopener noreferrer">Get an API key <span data-icon="north-east"></span></a></div>
+        <div class="key-field">
+          <input id="api-key" type="password" maxlength="1024" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Paste your API key" required>
+          <button type="button" id="key-toggle" class="icon-button" aria-label="Show API key" aria-pressed="false" data-icon="eye"></button>
+        </div>
+        <label for="model">Model ID</label>
+        <input id="model" type="text" maxlength="160" spellcheck="false" autocapitalize="off" autocomplete="off" required aria-describedby="model-help">
+        <p id="model-help">You can use any compatible chat model your provider allows.</p>
+        <p id="settings-error" role="alert" hidden></p>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" class="text-button" id="remove-key" hidden>Remove key</button>
+        <button type="submit" class="primary-button save-button">Save settings</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
