@@ -1,4 +1,4 @@
-import { keyPattern, messageLimit, modelIdPattern, providers } from './providers.js';
+import { accessCodePattern, keyPattern, messageLimit, modelIdPattern, providers } from './providers.js';
 
 const icons = {
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -32,6 +32,9 @@ const chats = saved.chats;
 const connections = new Map();
 let activeId = saved.activeId;
 let connection = null;
+let hosted = null;
+let accessCode = '';
+let deploymentError = '';
 let pending = null;
 const errors = new Map();
 
@@ -128,9 +131,40 @@ function renderHistory() {
 function renderConnection() {
   const config = connection && providers[connection.provider];
   $('connection-heading').textContent = config?.name || 'API provider';
-  $('connection-status').textContent = config ? 'Key added' : 'No key added';
+  $('connection-status').textContent = hosted
+    ? (accessCode ? 'Access code added' : 'Access code required')
+    : (config ? 'Key added' : 'No key added');
   $('model-label').textContent = config ? (config.model === connection.model ? config.label : connection.model) : 'Select a model';
   $('setup-prompt').hidden = Boolean(config);
+}
+
+async function loadDeployment() {
+  try {
+    const response = await fetch('/api/chat');
+    if (!response.ok) throw new Error('Configuration request failed');
+    const config = await response.json();
+    if (config.mode === 'local') return;
+    if (config.mode !== 'hosted') throw new Error('Configuration mode is invalid');
+    hosted = config;
+    providerSelect.replaceChildren(...config.providers.map(id => new Option(providers[id].name, id)));
+    $('credential-note').textContent = 'The provider key stays on the server.';
+    $('credential-label').textContent = 'Access code';
+    apiKeyField.placeholder = 'Enter your app access code';
+    apiKeyField.maxLength = 128;
+    $('remove-key').textContent = 'Clear access code';
+    $('key-link').hidden = true;
+    $('setup-link').textContent = 'Enter the access code';
+    if (!config.ready) {
+      deploymentError = 'Add a provider API key and an access code in Vercel to enable chat.';
+    }
+  } catch {
+    deploymentError = 'Could not load API settings. Refresh Relay and try again.';
+  }
+  if (deploymentError) {
+    $('setup-link').hidden = true;
+    $('setup-copy').textContent = deploymentError;
+  }
+  renderConnection();
 }
 
 function appendInline(target, text) {
@@ -271,25 +305,34 @@ function setFieldVisibility(visible) {
   apiKeyField.type = visible ? 'text' : 'password';
   const toggle = $('key-toggle');
   setIcon(toggle, visible ? 'eye-off' : 'eye');
-  toggle.setAttribute('aria-label', visible ? 'Hide API key' : 'Show API key');
+  toggle.setAttribute('aria-label', (visible ? 'Hide ' : 'Show ') + (hosted ? 'access code' : 'API key'));
   toggle.setAttribute('aria-pressed', String(visible));
 }
 
 function loadProviderFields() {
   const provider = providers[providerSelect.value];
   const existing = connections.get(providerSelect.value);
-  apiKeyField.value = existing?.apiKey || '';
+  apiKeyField.value = hosted ? accessCode : (existing?.apiKey || '');
   modelField.value = existing?.model || provider.model;
   $('key-link').href = provider.keys;
-  $('remove-key').hidden = !existing;
+  $('remove-key').hidden = hosted ? !accessCode : !existing;
   $('settings-error').hidden = true;
   setFieldVisibility(false);
 }
 
-function openSettings() {
+async function openSettings() {
+  await deploymentLoaded;
   if (dialog.open) return;
-  providerSelect.value = connection?.provider || 'openai';
-  loadProviderFields();
+  $('settings-fields').hidden = Boolean(deploymentError);
+  $('settings-footer').hidden = Boolean(deploymentError);
+  if (deploymentError) $('settings-description').textContent = deploymentError;
+  else {
+    $('settings-description').textContent = hosted
+      ? 'Enter the app access code and choose a model.'
+      : 'Choose the provider that issued your key.';
+    providerSelect.value = connection?.provider || providerSelect.options[0].value;
+    loadProviderFields();
+  }
   dialog.showModal();
 }
 
@@ -385,11 +428,15 @@ async function startReply(chat) {
   render(true);
   $('reply-status').textContent = 'Waiting for a reply.';
   try {
+    const body = { provider: config.provider, model: config.model, messages: buildContext(chat.messages) };
+    const headers = { 'Content-Type': 'application/json' };
+    if (hosted) headers.Authorization = 'Bearer ' + accessCode;
+    else body.apiKey = config.apiKey;
     const response = await fetch('/api/chat', {
       method: 'POST',
       signal: stream.controller.signal,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...config, messages: buildContext(chat.messages) }),
+      headers,
+      body: JSON.stringify(body),
     });
     await receiveReply(response, stream);
     if (chats.includes(chat)) {
@@ -419,9 +466,14 @@ dialog.addEventListener('cancel', event => {
 providerSelect.addEventListener('change', loadProviderFields);
 $('key-toggle').addEventListener('click', () => setFieldVisibility(apiKeyField.type === 'password'));
 $('remove-key').addEventListener('click', () => {
-  const provider = providerSelect.value;
-  connections.delete(provider);
-  if (connection?.provider === provider) connection = connections.values().next().value || null;
+  if (hosted) {
+    accessCode = '';
+    connection = null;
+  } else {
+    const provider = providerSelect.value;
+    connections.delete(provider);
+    if (connection?.provider === provider) connection = connections.values().next().value || null;
+  }
   closeSettings();
   renderConnection();
 });
@@ -430,15 +482,20 @@ $('settings-form').addEventListener('submit', event => {
   const apiKey = apiKeyField.value.trim();
   const model = modelField.value.trim();
   let error = '';
-  if (!keyPattern.test(apiKey)) error = 'Paste an API key without spaces or line breaks.';
+  const credentialValid = (hosted ? accessCodePattern : keyPattern).test(apiKey);
+  if (!credentialValid) error = hosted
+    ? 'Enter an access code with 16 to 128 characters and no spaces.'
+    : 'Paste an API key without spaces or line breaks.';
   else if (!modelIdPattern.test(model)) error = 'Enter a model ID without spaces.';
   if (error) {
     $('settings-error').textContent = error;
     $('settings-error').hidden = false;
-    (keyPattern.test(apiKey) ? modelField : apiKeyField).focus();
+    (credentialValid ? modelField : apiKeyField).focus();
     return;
   }
-  connection = { provider: providerSelect.value, apiKey, model };
+  connection = { provider: providerSelect.value, model };
+  if (hosted) accessCode = apiKey;
+  else connection.apiKey = apiKey;
   connections.set(connection.provider, connection);
   closeSettings();
   renderConnection();
@@ -498,4 +555,5 @@ $('composer-form').addEventListener('submit', event => {
   startReply(chat);
 });
 
+const deploymentLoaded = loadDeployment();
 render(true);

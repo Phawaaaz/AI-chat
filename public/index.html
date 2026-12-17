@@ -42,7 +42,7 @@
         <div class="viewport" id="viewport">
           <section class="home width" id="home" aria-labelledby="welcome-title">
             <h1 id="welcome-title">New chat</h1>
-            <p id="setup-prompt"><button type="button" class="inline-button" data-open-settings>Add an API key</button> to start chatting.</p>
+            <p id="setup-prompt"><button type="button" class="inline-button" id="setup-link" data-open-settings>Add an API key</button><span id="setup-copy"> to start chatting.</span></p>
           </section>
 
           <section class="thread width" id="thread" aria-label="Messages" hidden>
@@ -68,7 +68,7 @@
             </div>
           </form>
           <div class="composer-note">
-            <span>API keys stay in this tab.</span>
+            <span id="credential-note">API keys stay in this tab.</span>
             <span class="keyboard-hint"><kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line</span>
           </div>
           <p class="sr-only" role="status" id="reply-status"></p>
@@ -82,14 +82,14 @@
       <div class="dialog-header">
         <div>
           <h2 id="settings-title">API settings</h2>
-          <p>Choose the provider that issued your key.</p>
+          <p id="settings-description">Choose the provider that issued your key.</p>
         </div>
         <button type="button" class="icon-button" id="settings-close" aria-label="Close API settings" data-icon="close"></button>
       </div>
-      <div class="settings-fields">
+      <div class="settings-fields" id="settings-fields">
         <label for="provider">Provider</label>
         <select id="provider" autofocus></select>
-        <div class="label-row"><label for="api-key">API key</label><a id="key-link" target="_blank" rel="noopener noreferrer">Get an API key <span data-icon="north-east"></span></a></div>
+        <div class="label-row"><label id="credential-label" for="api-key">API key</label><a id="key-link" target="_blank" rel="noopener noreferrer">Get an API key <span data-icon="north-east"></span></a></div>
         <div class="key-field">
           <input id="api-key" type="password" maxlength="1024" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Paste your API key" required>
           <button type="button" id="key-toggle" class="icon-button" aria-label="Show API key" aria-pressed="false" data-icon="eye"></button>
@@ -99,7 +99,7 @@
         <p id="model-help">You can use any compatible chat model your provider allows.</p>
         <p id="settings-error" role="alert" hidden></p>
       </div>
-      <div class="dialog-footer">
+      <div class="dialog-footer" id="settings-footer">
         <button type="button" class="text-button" id="remove-key" hidden>Remove key</button>
         <button type="submit" class="primary-button save-button">Save settings</button>
       </div>

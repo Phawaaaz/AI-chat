@@ -20,3 +20,4 @@ export const providers = {
 export const modelIdPattern = /^[\w./:@-]{1,160}$/;
 export const keyPattern = /^[!-~]{1,1024}$/;
 export const messageLimit = 24000;
+export const accessCodePattern = /^[!-~]{16,128}$/;
